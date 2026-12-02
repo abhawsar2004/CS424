@@ -1,74 +1,271 @@
 # FocusTrace · Assignment 4
 
-## Run the dashboard
+FocusTrace is a linked visual analytics dashboard for our 80 self-recorded focus sessions (September 21 – October 10, 2026). It brings together the two Assignment 3 prototypes (Angela's first distraction by task type and Amithi's focus by location across the day). It also adds date filtering, a task type × location view, details on demand, and, for the extra credit, an interactive density estimate of when in the day focus slips.
 
-From the CS424 repo folder, run `python3 -m http.server 8424` and open [the dashboard](http://localhost:8424/assignment-4/). It uses HTML, CSS, JavaScript, and our [cleaned CSV](../data/cleaned_data.csv).
+![Full dashboard](screenshots/overview.png)
 
-## Task 1 · Final interface
+## How to run it
 
-The top chart shows when each session started and how long it took to get distracted. Its color shows the focus rating. In the location charts, each dot is one session and color shows how many distractions it had. Sessions with zero distractions still count in the location charts.
+You only need Python 3 and a web browser. D3 v7.9 is already in `vendor/`, so there's nothing to install and you don't need an internet connection.
 
-- Pick **Set A** or **Set B** and drag on the timeline to set that range. You can also type exact times in either card.
-- Use **Noise level** to filter all three charts. Each card shows the session count and average focus. The two cards can have different counts, so check those when comparing the averages.
-- The new feature is comparing two custom time ranges side by side. Both charts use the same scale and row heights so it's easy to line them up.
+```bash
+git clone https://github.com/abhawsar2004/CS424.git
+cd CS424
+python3 -m http.server 8424
+```
 
-Each range includes the start time and stops just before the end time. Use 9 PM to 5 AM for an overnight range or enter the same time twice for the full day. If the ranges overlap, a session can show up in both cards.
+Then open **http://localhost:8424/assignment-4/**. Run the server from the repo folder, not from `assignment-4/`, because the page loads `../data/cleaned_data.csv`. Double-clicking `index.html` won't work because the browser blocks the CSV.
 
-### Changes from A3 Study B
+To reproduce every number in this report (needs Node 18 or newer, with no packages):
 
-- For the morning vs. afternoon question, people got **7/10 right** with each version. The [static view](../a3/amithi/screenshots/static.png) showed several time periods together. The [interactive view](../a3/amithi/screenshots/interactive.png) let us pick one range at a time. We combined those ideas so you can keep both ranges on screen and change either one.
-- For the question about a longer time range, people got **3/10 right** with the static view and **5/10 right** with the interactive view. We kept the option to drag and added time fields so you can set exact cutoffs, like 5 AM to 5 PM.
+```bash
+node assignment-4/analysis/findings.js
+```
 
-We counted correct answers by question and version for the 10 Study B participants in the Main Study Data sheet. [A3 study workbook](../a3/Mariam/CS424_Two_Studies_2_Pilots_10_Participants.xlsx)
+| File | What it is |
+| --- | --- |
+| `index.html`, `styles.css` | Page layout and styling |
+| `dashboard.js` | All views, linking, and interaction (D3) |
+| `analytics.js` | CSV parsing, medians and interquartile ranges, and the circular kernel density estimate (with Silverman's rule of thumb). The dashboard and the findings script both use this same file, so their numbers always match. |
+| `analysis/findings.js` | Prints every table in Task 2 and the extra credit section |
+| `task2_analysis.py` | Amithi's script for the noise-level numbers in Finding 5 |
+| `vendor/d3.min.js` | D3 v7.9.2 (ISC license) |
+| `screenshots/` | Evidence images used below |
+| `../data/cleaned_data.csv` | The dataset, cleaned in Assignment 2 |
+
+We didn't use Curio for Assignment 4. The whole system is the static web app above.
+
+---
+
+## Task 1 · The final interface
+
+### Views
+
+| View | Question it supports | What's on screen |
+| --- | --- | --- |
+| **Sessions by Time of Day** | When in the day do people start focus sessions, and on what? | The number of sessions started in each hour, stacked by task type. A one-line key (Studying · Assignments · Reading · Meeting · Other) shows the counts, and clicking a task filters by it. Drag across the bars to set a time-of-day window. |
+| **Time of Day vs. Minutes to First Distraction** | Does the time of day matter? | One mark per session at its start time. Sessions with no distraction sit in a separate "no distr." band at the top instead of showing up as 0 minutes. Drag across the chart to set a time-of-day window. |
+| **Distraction by Task Type** *(new)* | Do some tasks get interrupted sooner or more often? | One row per task. Each dot is a session. A bar spans the middle half of sessions (25th–75th percentile, the IQR), with a tick at the median, labeled with n. Click a row to filter. |
+| **Distraction by Location** | Does the place matter? | The same design, with one row per location |
+| **Task Type × Location** *(new)* | Is a location effect really a task effect? | A heatmap of the **median** of the current measure, with n in every cell and a color key. Cells with fewer than 3 sessions keep their number but stay uncolored ("too few"), so a single session can't set the darkest color. Hover shows the IQR and range. Click a cell to filter by both. |
+| **Current Selection** | How does this subset compare with everything? | The noise filter, then the median focus, median minutes to first distraction, median distractions, and median distractions per hour, each with the middle-half range and the all-sessions median. Below that, removable chips for each active filter. |
+| **Session Details** *(details on demand)* | What actually happened in this session? | Click any mark in any view and a panel slides in at the bottom-right, wherever you are on the page. It shows focus, distractions, time to first distraction, and effectiveness, plus noise, people, interest/difficulty, sleep (marked when it was filled in during cleaning), caffeine, strategies, and whether it counts as distracted early under the density panel's cutoff. **‹ Prev / Next ›** (or the arrow keys) step through the sessions in the current selection in time order. Esc or ✕ closes it. |
+| **When in the Day Does Focus Slip?** *(extra credit)* | Are sessions started at some times of day more likely to be interrupted early? | The share of sessions distracted within a cutoff, smoothed over the time of day with a kernel density estimate. Two sliders set the cutoff and the smoothing. A thin strip shows how much data the line rests on, a rug shows every session, and four raw-count tiles under the chart let you check it. |
+
+![Cafe selected, one session pinned: every view updates](screenshots/linked_selection.png)
+
+### Controls
+
+The top bar holds only the date filter. Every other control sits next to the views it changes.
+
+![Dates dropdown with Sep and Oct 2026 selected](screenshots/controls_dates.png)
+
+- **Dates (top bar).** One dropdown. The default is **All dates**. Open it to tick one or more months, from 2026 through 2046, grouped by year, with a year checkbox that selects all 12 months. Months that have sessions show their count, and empty months are greyed out. The pill next to the dropdown gives the number of sessions in the chosen months.
+- **Time of day (on the two time charts).** Drag across the *Sessions by Time of Day* bars (snaps to whole hours) or across the timeline (snaps to 15 minutes). The chosen window appears as a button, for example "9:00 AM–12:00 PM · Show all hours", and clicking it clears the window.
+- **Noise (in the Current Selection card).** Toggle any combination of the four noise levels. Each chip shows how many sessions have that level.
+- **Compare by (above the task and location views).** Switches the task, location, and heatmap views between *minutes to first distraction*, *number of distractions*, *distractions per hour*, and *focus rating*.
+- **Early cutoff and smoothing (in the density panel).** Two sliders; see the extra credit section.
+
+**Task types.** The form's *Homework/Assignments* (14 sessions) and *Writing* (10) answers are grouped as **Assignments** (24), leaving five task types: Studying, Assignments, Reading, Meeting, and Other. Both are graded coursework, and Writing alone was too small to compare reliably. The grouping happens when the data loads (`analytics.js`), and the CSV is unchanged. The session details card still shows the original answer, for example "Assignments (Writing)".
+
+### How the requirements are met
+
+1. **Multiple complementary views.** Time (date and time of day), task type, location, the task × location combination, and the time-of-day density each answer a different part of our questions.
+2. **Coordinated interaction.** All views share one filter state (screenshot below: Cafe selected and one session pinned). Each view applies every filter except its own, and it dims the sessions its own filter leaves out, so you can still see the context. Hovering a session outlines the same session in the timeline, both strip plots, and the density panel's rug.
+3. **Analytical interactions.** Filtering (dates, months, time window, noise, task, location), brushing (time-of-day bars, timeline, and the density panel), comparison (the KPIs against all sessions, and switching months or time windows), changing the measure, and details on demand (tooltips and the session details panel).
+4. **New since Assignment 3.** Task type views and the task × location heatmap, date and month filtering, a per-hour measure, medians and IQRs computed for you in place of raw dot counting, linked hover, details on demand, and the interactive density estimate.
+5. **Integrated interface.** One page with a short sticky filter row (dates only), one task key, and one color per task type everywhere. Each task type also has its own shape, so color is never the only cue.
+
+---
 
 ## Task 2 · What we found
 
-We used the dashboard to explore our 80 recorded sessions. To get the numbers below, run `python3 assignment-4/task2_analysis.py` from the repo folder. [Analysis script](task2_analysis.py)
+Unless a step says otherwise, start from **Reset all** (all dates, all day, all noise levels). Every number comes from `node assignment-4/analysis/findings.js`.
 
-### 1. Did focus at Home and Other look different in the morning and afternoon?
+**Why medians.** We report the **median** with the **interquartile range** (IQR, the 25th–75th percentile, shown as "median (Q1–Q3)"), the same statistics the interface draws. Focus is a 1–10 rating, so it's ordinal: a 6 and an 8 don't average to a meaningful 7. Distraction counts and times are right-skewed: one session with 50 distractions or a 13-hour session would pull a mean a long way. The median describes a typical session, and the IQR shows how spread out the middle half of sessions is. With these group sizes, we treat a difference as notable only when the medians differ *and* the IQRs barely overlap.
 
-We used 5 AM to noon for Range A and noon to 5 PM for Range B, with **All noise levels** selected. In each location chart, we counted the dots at 8, 9, or 10 and divided by the total for that row.
+### Finding 1 · Meetings have the fewest distractions, but only because they're short
 
-| Location | Morning sessions rated 8+ | Afternoon sessions rated 8+ |
-| --- | ---: | ---: |
-| Home | 4 of 11 | 0 of 11 |
-| Other | 4 of 9 | 5 of 8 |
+**Question.** Do some kinds of tasks get interrupted sooner or more often than others? This was our domain question 2, and the main question of Angela's A3 study.
 
-The overall average was close across the two windows (7.0 in the morning and 6.8 in the afternoon). Looking by location showed a bigger change. High ratings went down at Home and up in Other. The groups are small and could include different people and tasks. Other also groups several places together.
+**Process.** In *Distraction by Task Type* we set **Compare by** to *Number of distractions*, then *Distractions per hour*, then *Minutes to first distraction*, and compared the median ticks and IQR bars across rows. We switched to the per-hour view because the session details panel showed that meetings were much shorter than study sessions.
 
-### 2. How did noise level relate to focus and early distractions?
+| Task | n | Distractions per session | Distractions per hour | Session length (min) | Min to 1st distraction | 1st within 5 min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Studying | 34 | 10.5 (3–18) | 6.2 (2.1–10.9) | 110 (71–166) | 7 (5–13) | 11 of 33 |
+| Assignments | 24 | 11.5 (5.8–17.5) | 8.6 (4.4–12.2) | 115 (64–136) | 6 (4–11) | 9 of 23 |
+| Reading | 10 | 9 (4.3–14.3) | 8.6 (4.8–10.2) | 65 (60–84) | 7.5 (5.3–14.8) | 3 of 10 |
+| Meeting | 9 | **3 (2–6)** | 5.5 (2–7.2) | **55 (30–60)** | 6 (5–12) | 3 of 8 |
+| Other | 3 | 14 (9.5–17.5) | 9.3 (5.5–11) | 100 (95–140) | 5 (4–20) | 2 of 3 |
 
-We set both times in Range A to 5 AM to show the whole day, then tried each **Noise level**. We used the location dots for focus ratings and counted the dots at 10 minutes or less in the top chart. For that second count, the total only includes sessions that had a distraction.
+| Distractions per session | Distractions per hour |
+| --- | --- |
+| ![](screenshots/f1_task_count.png) | ![](screenshots/f1_task_rate.png) |
 
-| Noise level | Sessions | Average focus out of 10 | First distraction by 10 min |
+**Finding.** By count, meetings stand out. A typical meeting had 3 distractions, compared with 9–14 for every other task, and the meetings' IQR (2–6) sits below all of the others. Per hour, that gap mostly goes away. Meetings have a median of 5.5 per hour, close to Studying's 6.2, and the per-hour IQRs of all tasks overlap. Meetings only *look* less distracting because they're short: a typical meeting lasted 55 minutes, against about 110 for studying or assignments. How soon the first distraction comes is also similar across tasks, with medians of 5–7.5 minutes. Assignments and Reading have the highest per-hour medians (8.6), but their IQRs overlap Studying's.
+
+**Interpretation and limitations.** Task type alone doesn't seem to set how quickly or how often people get distracted, but session length strongly affects raw counts. Any comparison of distraction counts in this dataset should be per hour. Grouping Homework and Writing as Assignments hides any difference between those two. Distraction counts are self-reported estimates. Meetings also involve other people, which could change both what counts as a distraction and whether people notice one.
+
+### Finding 2 · The Library has the highest focus, but people also chose more interesting tasks there
+
+**Question.** How do focus and distractions change by location? This was our domain question 3.
+
+**Process.** We set **Compare by** to *Focus rating* and read *Focus by Location*. Then we checked the *Task Type × Location* heatmap to compare Home and the Library on the same task. Clicking **Library** let us read the selection card and see which tasks and interest levels were behind it.
+
+| Location | n | Focus | Distractions per session | Distractions per hour | Task interest | Noise (VQ / Q / M / N) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Home | 34 | 6 (5–7) | 10 (3–17.8) | 6 (3.4–10.2) | 6 (4–7) | 9 / 14 / 11 / 0 |
+| Library | 17 | **7 (7–8)** | 11 (3–19) | 7.9 (3–11.1) | **7 (7–8)** | 9 / 7 / 1 / 0 |
+| Cafe | 7 | 6 (5–6.5) | 12 (9.5–19.5) | 9.2 (8.5–11.4) | 6 (5–7) | 0 / 0 / 5 / 2 |
+| Other | 22 | 7 (5–8.8) | 8.5 (3–14.5) | 6.8 (2.3–13.9) | 6 (6–7) | 2 / 15 / 4 / 1 |
+
+| Focus by location | Task × location (median focus) |
+| --- | --- |
+| ![](screenshots/f2_location_focus.png) | ![](screenshots/f2_heatmap_focus.png) |
+
+**Finding.** The Library had the highest and most consistent focus. Its middle half of sessions rated 7–8, while Home's rated 5–7, and only 2 of 17 Library sessions were rated 5 or lower (vs 11 of 34 at Home). The heatmap shows the gap holds within the same task. Median focus was 7 vs 6.5 for Studying, 7 vs 5 for Assignments, and 8 vs 5.5 for Reading. Library sessions *did not* have fewer distractions, though (median 11 vs 10 per session). Two other things were different. People rated their Library tasks as more interesting (median 7 vs 6), and only 1 of 17 Library sessions was Moderate or louder.
+
+**Interpretation and limitations.** People felt more focused at the Library even though they were interrupted just as often. They may have gotten back on task faster, or they may have rated "focus" partly from how much they liked the task. We can't tell which. The Reading cells have only 3–4 sessions each, and the heatmap leaves cells with fewer than 3 sessions uncolored for that reason. People also chose where to go, so the Library may attract tasks that are easier to enjoy.
+
+### Finding 3 · In October, studying sessions got distracted much sooner
+
+**Question.** Did focus or distractions change over the collection period? The new date filter made this question possible for the first time.
+
+**Process.** In the **Dates** dropdown we ticked **Sep 2026**, then switched to **Oct 2026**, and compared the selection card. The *Sessions by Time of Day* bars showed that the two months had a different task mix (October has no meetings), so we repeated the comparison with **Studying** selected in the task key.
+
+| Month | Filter | n | Focus | Distractions per session | Min to 1st distraction | 1st within 10 min |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Sep | all tasks | 56 | 7 (5–8) | 7 (3–16.3) | 7 (5–15) | 34 of 54 |
+| Oct | all tasks | 24 | 7 (5.8–8) | 12.5 (8.5–22.3) | 6 (5–8.5) | 18 of 23 |
+| Sep | Studying | 23 | 7 (5–8) | 4 (3–17) | 9 (5–18.8) | 12 of 22 |
+| Oct | Studying | 11 | 7 (6–7.5) | **13 (9–26.5)** | **6 (5–7)** | **11 of 11** |
+
+| Studying · September | Studying · October |
+| --- | --- |
+| ![](screenshots/f3_studying_sep.png) | ![](screenshots/f3_studying_oct.png) |
+
+**Finding.** Across all tasks, October sessions had more distractions (median 12.5 vs 7), partly because September includes all 9 short, low-distraction meetings. Within Studying alone the change is clearer. Every October study session was distracted within 10 minutes (11 of 11), against about half in September (12 of 22). The October IQR for time to first distraction is a tight 5–7 minutes, while in September several sessions held out 20–45 minutes. The typical October study session also had about three times as many distractions (13 vs 4). Even so, median focus for Studying stayed at 7 in both months.
+
+**Interpretation and limitations.** This fits early-semester sessions being calmer than the run-up to midterms, but we can't confirm that. October has only 11 Studying sessions, and the CSV has no participant ID, so different people may simply have logged in each month. Fewer sleep values were filled in during cleaning in October (2 vs 15), so sleep comparisons across months aren't equally reliable. This is a pattern worth watching, not a cause.
+
+### Finding 4 · Evening sessions rarely make it past 10 minutes *(extra credit example)*
+
+**Question.** Are sessions started at some times of day more likely to be interrupted early? This combines our time-of-day question with Angela's A3 question about the first distraction.
+
+**Process.** In *When in the Day Does Focus Slip?* we left the cutoff at **10 min** and moved the smoothing slider from 20 minutes to 2 hours, watching which features of the line survived. Then we set the cutoff to **5** and **15** minutes. At each step we hovered over the line and compared it with the raw-count tiles under the chart. Finally, we clicked **Studying** in the task key to check that the pattern wasn't just a task-mix effect.
+
+![Density panel at 1 h smoothing, 10 min cutoff](screenshots/f4_kde_60.png)
+
+| Started | Within 5 min | Within 10 min | Within 15 min |
 | --- | ---: | ---: | ---: |
-| Very Quiet | 20 | 7.05 | 13 of 18 |
-| Quiet | 36 | 7.03 | 21 of 35 |
-| Moderate | 21 | 6.05 | 15 of 21 |
-| Noisy | 3 | 4.33 | 3 of 3 |
+| Morning (5 AM–12 PM) | 8 of 26 (31%) | 14 of 26 (54%) | 20 of 26 (77%) |
+| Afternoon (12–5 PM) | 10 of 25 (40%) | 15 of 25 (60%) | 18 of 25 (72%) |
+| Evening (5–9 PM) | 5 of 13 (38%) | **10 of 13 (77%)** | 10 of 13 (77%) |
+| Night (9 PM–5 AM) | 5 of 16 (31%) | **13 of 16 (81%)** | 15 of 16 (94%) |
 
-Very Quiet and Quiet sessions both averaged about 7 for focus, about a point above Moderate. Quiet had the smallest share of early distractions at 60%, compared with about 72% for Very Quiet and 71% for Moderate. All three Noisy sessions came from Cafe or Other, so the low focus ratings there could reflect where the sessions happened or what people were doing.
+Smoothed share distracted within 10 minutes:
 
-### 3. Did sessions with fewer distractions have higher focus at each location?
+| Smoothing | 9 AM | Noon | 3 PM | 7 PM | 10 PM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20 min | 58% | **7%** | 79% | 99% | 86% |
+| 1 h | 61% | 37% | 69% | 80% | 79% |
+| 2 h | 55% | 52% | 65% | 76% | 79% |
 
-We kept Range A on the full day and switched back to **All noise levels**. In each location row, we compared the focus ratings for the three dot colors. Each cell shows the average focus and how many sessions went into it.
+| 20 min smoothing: a "noon dip" from 5 sessions | 2 h smoothing: just the trend |
+| --- | --- |
+| ![](screenshots/f4_kde_20.png) | ![](screenshots/f4_kde_120.png) |
 
-| Location | 0–3 distractions | 4–12 distractions | 13+ distractions |
-| --- | ---: | ---: | ---: |
-| Home | 7.10 (10) | 6.10 (10) | 5.93 (14) |
-| Other | 8.57 (7) | 6.14 (7) | 6.25 (8) |
-| Library | 8.60 (5) | 7.60 (5) | 6.43 (7) |
-| Cafe | 6.00 (1) | 5.67 (3) | 5.67 (3) |
+**Finding.** Sessions started in the evening or at night were more likely to be distracted within 10 minutes: 77–81%, against 54–60% for sessions started before 5 PM. The smoothed line climbs from about 55–60% in the morning to about 80% in the evening at both 1-hour and 2-hour smoothing. The pattern also holds within Studying alone (12 of 21 daytime study sessions vs 11 of 13 in the evening or at night), so it isn't just the task mix. The cutoff matters, though. At **5 minutes** the line is flat (about 30–40% all day), so evening sessions aren't interrupted *instantly*. They just rarely last past 10 minutes. Of the 14 sessions whose first distraction came after 20 minutes or more, 10 started in the daytime.
 
-At Home, Other, and Library, average focus was higher for sessions with 0–3 distractions than for sessions with 13 or more. At the Library the gap was about 2.2 points. Cafe had only one session in the 0–3 group, so we have less to go on there. These are total distractions per session, so longer sessions had more time for distractions to happen.
+**What the sliders showed.** At **20-minute** smoothing the line swings wildly. It even shows a deep "noon dip" to 7%, but only 5 sessions started between 11:30 AM and 1 PM, and 4 of them happened to hold focus. Wider smoothing averages that blip away, while the evening rise survives every bandwidth from 1 to 2 hours. Silverman's rule of thumb suggests about 2 hours for these sessions, so we treat the 1–2 hour range as the honest reading.
 
-### One question we couldn't answer
+**Interpretation and limitations.** Later in the day people may be more tired, or may start sessions that they're less committed to. We didn't record any measure of fatigue, so this is a pattern, not a cause. The evening and night groups are small (13 and 16 sessions), and the night group mixes late-evening and early-morning sessions. The smoothed line isn't drawn wherever fewer than 0.75 sessions per hour start nearby (the shaded "too few sessions" stretch, about 1:30–5:30 AM).
 
-Would the same person focus better after getting more sleep? The CSV has one row per session with no participant ID to match the same person's sessions. Also, 17 of 80 sleep values were filled in during cleaning. We'd need recorded sleep and a way to connect sessions from the same person to answer this.
+### Finding 5 · Quieter sessions had higher focus *(from Amithi's first A4 version; still answerable here)*
 
-## Task 4 · Amithi's development notes
+**Question.** Do quieter sessions have fewer distractions and higher focus? This was our domain question 1.
 
-- **Handling midnight.** A range like 9 PM to 5 AM lands on both ends of the timeline. I split it at midnight and used the same two pieces to shade the chart and pick sessions. I also checked that a session starting at noon goes in the afternoon card when the morning card ends at noon.
-- **Lining up the dots.** Some locations have a lot of sessions with the same rating. I use the tallest stack from either card to set the height of the rows in both. That way all the dots fit and the rows still line up.
+**Process.** We toggled one **Noise** chip at a time (in the Current Selection card) and read the selection card. We used the timeline to count sessions first distracted within 10 minutes. Amithi's original numbers come from `python3 assignment-4/task2_analysis.py`, and the medians below come from `findings.js`.
 
-Amithi built the timeline, the two location charts, the time controls, and the noise filter. [JavaScript](dashboard.js) · [HTML](index.html) · [CSS](styles.css)
+| Noise level | Sessions | Focus | Distractions per session | 1st distraction ≤ 10 min |
+| --- | ---: | ---: | ---: | ---: |
+| Very Quiet | 20 | 7 (6–8) | 12.5 (3–19) | 13 of 18 |
+| Quiet | 36 | 7 (6–8) | 7.5 (3–15.3) | 21 of 35 |
+| Moderate | 21 | 6 (5–7) | 10 (5–18) | 15 of 21 |
+| Noisy | 3 | 4 (4–4.5) | 13 (11.5–15.5) | 3 of 3 |
+
+**Finding.** Very Quiet and Quiet sessions had a median focus of 7, one point above Moderate sessions (6), and the three Noisy sessions were lower still (4). Quiet sessions had the fewest distractions (median 7.5) and the smallest share of early distractions (60%). Very Quiet sessions weren't better than Quiet ones on either count.
+
+**Interpretation and limitations.** All three Noisy sessions were at a Cafe or Other, so noise and location are mixed together here, and three sessions is too few to support a conclusion about Noisy sessions on its own.
+
+### A question we couldn't answer
+
+*Does the same person focus better after more sleep?* The CSV has no participant ID to connect one person's sessions, and 17 of the 80 sleep values were filled in during cleaning.
+
+---
+
+## Extra credit · Interactive density estimation of when focus slips
+
+**What it is.** The panel *When in the Day Does Focus Slip?* estimates, for every 5 minutes of the day, the share of sessions started around that time that were distracted within a cutoff. It's a **kernel density estimate** used as a smoother: each session contributes a Gaussian bump centered on its start time, and the line is Σ (bump × distracted early) / Σ bump. In other words, it's a weighted average in which nearby sessions count more. The kernel wraps around midnight, so 11:30 PM and 12:30 AM count as neighbors.
+
+![Density panel: 10 min cutoff, 1 h smoothing](screenshots/f4_kde_60.png)
+
+**How it connects to our questions.** We set out to learn whether the *task* changes how soon people get distracted (domain question 2, and Angela's A3 study), and whether the *time of day* matters (Amithi's A3 study). The other views answer those questions one session at a time, or by fixed blocks of the day. This panel estimates how the chance of an early distraction changes *continuously* over the day. It follows every filter, so the same question can be asked for one task, one place, or one month (for example, Studying only, in Finding 4).
+
+**Why it's more than another chart.** The result depends on two analytical parameters, the kernel bandwidth and the definition of "early", and the user controls both. The panel shows how much each conclusion depends on them. It also checks itself: it won't draw the line where the data is too thin, and it shows the raw counts next to the smoothed estimate. Finding 4 is an example of a conclusion that only became clear by moving these sliders.
+
+**What you can change, and what it shows.**
+- **Smoothing (bandwidth), 15 min to 3 h.** This sets the width of each bump. Narrow smoothing follows individual sessions and shows noise. Wide smoothing shows only the trend.
+- **"Use suggestion" for Silverman's rule of thumb** (0.9 · min(SD, IQR/1.34) · n^(−1/5)). It recalculates for whatever sessions the filters leave, as a reasonable starting point. Our start times have several peaks, so the rule is a guide, not an answer.
+- **Early cutoff, 3–20 min.** This sets what counts as distracted early, so you can see how much a conclusion depends on that definition.
+- **Built-in checks.**
+  - The thin "data" strip above the chart shows how many sessions start per hour around each time. Where fewer than 0.75 per hour start nearby, the line isn't drawn and the stretch is shaded and labeled "too few sessions," so the panel never shows an estimate it can't support.
+  - Hovering anywhere on the chart shows the share at that time and how many sessions per hour it rests on.
+  - The rug shows every session (red = early, violet = not), with hover and click details like every other chart.
+  - Four **raw-count tiles** under the chart give the unsmoothed share for morning, afternoon, evening, and night, so any bump in the line can be checked against plain counts.
+- **Linked to the rest of the dashboard.** The panel follows the date, noise, task, and location filters, and dragging across it sets the time-of-day window for every other view.
+
+**Analytical example.** [Finding 4](#finding-4--evening-sessions-rarely-make-it-past-10-minutes-extra-credit-example). Changing the bandwidth separated a real pattern (the evening rise, present from 1 to 2 hours of smoothing) from an artifact (the noon dip, present only at narrow smoothing, from 5 sessions). Changing the cutoff showed that the evening effect is about lasting past 10 minutes, not about instant distraction.
+
+**Where it lives and how to reproduce it.** The estimator is in `analytics.js` (`circularKde`, `silvermanBandwidth`, and `smoothedShare`, written by hand with no libraries) and the panel is in `dashboard.js` (`initKdeChart` and `renderKde`). `node assignment-4/analysis/findings.js` prints every number in Finding 4: the raw counts at 5, 10, and 15 minute cutoffs, the smoothed share at 20 min, 1 h, and 2 h, and the Studying-only check. The script uses the same `analytics.js`, so its numbers match the interface exactly.
+
+**Limitations.**
+- With 80 sessions, every stretch of the day rests on a handful of sessions. Even the evening rise comes from the 29 sessions started between 5 PM and 5 AM.
+- The bandwidth is a choice. The panel makes that choice visible, but there's no single correct value, and Silverman's rule assumes one roughly normal peak, which our start times don't have.
+- "Distracted early" is a threshold on a self-reported estimate. Most first distractions fall between 3 and 8 minutes (46 of 74), so cutoffs inside that range split the bulk of sessions, and the picture changes quickly as the cutoff moves from 5 to 10.
+- Sessions that were never distracted count as "not early." They make up 6 of the 80 sessions.
+- The line describes the sessions we have. It doesn't predict what will happen to a new session.
+
+## Task 3 · How the design changed
+
+1. **Assignment 2 (static Vega-Lite).** Separate charts for location, time of day, and noise ([`vis/`](../vis/)). Each answered one question, but you couldn't connect a pattern in one to a subset in another.
+2. **Assignment 3 (two interactive prototypes plus a study).**
+   - *Angela, first distraction by task type.* With the static dot chart, participants scored **2/20** because they compared raw dot heights. With a brush plus a percentage bar chart that normalized each task for them, they scored **12/20**. **Lesson: compute the comparison for people.** In A4, every strip plot marks the median and the middle half of sessions, with n, and we added the per-hour measure.
+   - *Amithi, focus by location across the day.* Picking a time range helped with the longer-range question (3/10 → 5/10), and participants wanted exact cutoffs. **Lesson: make time windows precise and easy to set.**
+3. **A4 version 1** (Amithi, [commit `1395f08`](https://github.com/abhawsar2004/CS424/commit/1395f08)). A timeline with two typed time ranges (**Set A / Set B**) and two side-by-side location charts, filtered by noise. When we tested it, the Set A / Set B toggle was confusing. You had to choose a set *before* dragging, and dragging with the other set active looked like nothing happened. Task type, one of our four questions, wasn't in the interface at all, and there was no way to look at specific dates.
+4. **A4 final (this version).**
+   - The A/B toggle became **one brushable time window** that snaps to whole hours (or 15 minutes on the timeline). You compare two windows by dragging one, then the other, and the selection card shows the numbers against all sessions. A first try also had preset buttons (Morning, Afternoon, Evening, Night) in the top bar, but we removed them to keep the top bar uncluttered.
+   - We added **date filtering**. A first try (month chips, From/To day pickers, and a sessions-per-day bar chart) cluttered the top bar, and the per-day bars were hard to read. We replaced it with **one month/year multi-select dropdown and a session count**, and swapped the per-day chart for **sessions by time of day**, stacked by task type, which supports our time-of-day question directly.
+   - We **decluttered the top bar** down to the date filter. Time of day is set by dragging on the time charts. Noise moved into the Current Selection card, the measure switch sits above the views it changes.
+   - We **grouped Homework/Assignments and Writing as Assignments** (five task types), with the task key on one line.
+   - We added **task type** as a strip plot and a **task × location heatmap**, so a location effect can be checked within one task (Finding 2).
+   - **One color per task type** now runs through every view, with a fixed palette whose colorblind separation we checked with a validator script. Each task also has its own shape, because five colors on a scatter plot can't all be told apart with color alone.
+   - We **replaced k-means clustering with density estimation** for the extra credit. Our first extra-credit panel grouped sessions into "profiles" with k-means, plus a PCA projection and a silhouette chart. It was hard to read, the groups were weak (silhouette about 0.2), and it answered a question we hadn't asked. The density panel answers our time-of-day question directly, has only two sliders, and shows its own reliability.
+   - We **switched from means to medians and IQRs**. An earlier version drew the mean with a 95% bootstrap interval. Since focus is an ordinal rating and distraction counts are skewed, the median and the middle half of sessions describe a typical session better. In the heatmap, a single 35-minute session had made one cell the darkest, so cells with fewer than 3 sessions are now left uncolored.
+   - Never-distracted sessions moved to their own band at the top of the timeline instead of sitting at "0 minutes", which reads as *instantly* distracted.
+
+## Task 4 · Technical challenges
+
+- **Cross-filtering without losing context.** Each view leaves its own filter out of its data and dims what that filter excludes. For example, the task chart still shows every task while you've filtered to Reading. Applying every filter to every view made the clicked row empty out everything else, so you couldn't click your way back.
+- **Two brushes, one time window.** The same time window can be set from the hour bars or from the timeline, and cleared from either chart or from the Current Selection card. So each brush only *captures* a drag. When the drag ends, the brush clears itself and both charts redraw the window from the shared state as shaded rectangles, which keeps the two charts and the filter chips in sync. The filter code still supports windows that wrap past midnight. *(This follows the midnight-splitting approach from Amithi's version 1.)*
+- **Dot strips with stacked values.** Focus ratings are whole numbers, so many sessions share a value. A greedy beeswarm places each dot at the nearest open vertical offset, and each row grows to fit its tallest stack.
+- **The same numbers in the browser and in the report.** All statistics (median and IQR, the circular kernel density, Silverman's rule) live in `analytics.js`, which works as a browser script and as a Node module. It uses a seeded random number generator, so the interface and `findings.js` give exactly the same results.
+- **A kernel that wraps around midnight.** A plain Gaussian KDE would treat 11:45 PM and 12:15 AM as 24 hours apart and pull the line down at both edges of the chart. Each kernel is summed at its start time and at ±24 hours, so the density is continuous across midnight.
+- **Showing when the line can't be trusted.** A smoothed share is a ratio, and where almost no sessions start, a single session can push it to 0% or 100%. The panel computes the number of sessions per hour nearby alongside the share, then fades the line and shades the background wherever that number is below 0.75.
+- **Zero means "never distracted".** The form uses 0 minutes to mean *no distraction*. These sessions are left out of the first-distraction measure, drawn in their own band on the timeline, and counted as "not early" in the density panel.
+
+## Individual contributions
+
+- **Angela George.** Rebuilt the dashboard into the final linked version: the task type view, task × location heatmap, date, month, and time-of-day filters, linked hover and details on demand, the per-hour measure and median/IQR summaries, the density-estimation panel (`analytics.js`), Findings 1–4, `analysis/findings.js`, and this README.
+- **Amithi Bhawsar.** Built A4 version 1 (timeline, location comparison, time-range controls, noise filter, midnight handling), Finding 5, and `task2_analysis.py`.
+- **Mariam.** *(to be filled in)*

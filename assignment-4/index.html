@@ -3,103 +3,137 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f7fb">
   <title>FocusTrace | Session explorer</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="vendor/d3.min.js" defer></script>
+  <script src="analytics.js" defer></script>
   <script src="dashboard.js" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="shell topbar-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>FocusTrace</div>
-      <span id="dataset-size" class="data-label"></span>
+      <div class="topbar-right">
+        <span id="dataset-size" class="data-label" role="status"></span>
+        <button id="reset-all" type="button">Reset all</button>
+      </div>
     </div>
   </header>
 
-  <main class="shell" aria-labelledby="page-title">
+  <!-- Global filters: one row above every chart -->
+  <div class="filterbar">
+    <div class="shell filterbar-inner">
+      <div class="filter-group">
+        <span class="filter-label">Dates</span>
+        <div class="dropdown" id="date-dropdown">
+          <button type="button" id="date-button" class="dropdown-button" aria-haspopup="true" aria-expanded="false" aria-controls="date-panel">
+            <span id="date-button-label">All dates</span><span class="caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="date-panel" class="dropdown-panel" role="dialog" aria-label="Choose months" hidden></div>
+        </div>
+        <span id="date-count" class="count-pill" role="status"></span>
+      </div>
+    </div>
+  </div>
+
+  <main class="shell">
     <div class="intro">
       <div>
-        <h1 id="page-title">When and where do we focus?</h1>
-        <p>Compare focus across two times of day.</p>
+        <h1>When, Where, and on What Do We Lose Focus?</h1>
+        <p>See how time of day, task type, and place shape focus. Click or drag on any chart to filter the others.</p>
       </div>
-      <label class="filter">Noise level
-        <select id="noise" disabled>
-          <option value="">All noise levels</option>
-        </select>
-      </label>
     </div>
 
     <p id="load-status" class="notice" role="status">Loading session data…</p>
 
-    <div id="dashboard" hidden>
-      <section class="card timeline-card" aria-labelledby="timeline-title">
-        <div class="section-header">
-          <div>
-            <h2 id="timeline-title">Time to first distraction</h2>
-            <p id="brush-help">Drag to pick a range or type exact times below.</p>
-          </div>
-          <div class="timeline-controls">
-            <fieldset class="range-toggle">
-              <legend class="sr-only">Range to set by dragging</legend>
-              <label><input type="radio" name="brush-range" value="a" checked><span>Set A</span></label>
-              <label><input type="radio" name="brush-range" value="b"><span>Set B</span></label>
-            </fieldset>
-            <button id="reset" type="button">Reset</button>
-          </div>
+    <div id="dashboard" class="grid" hidden>
+      <section class="card span-12" aria-labelledby="hours-title">
+        <div class="card-head">
+          <div><h2 id="hours-title">Sessions by Time of Day</h2><p>How many sessions started in each hour, stacked by task type. Drag across the bars to filter by time of day. Click a task in the key to filter by it.</p><button type="button" id="clear-time" class="link-button" hidden>Show all hours</button></div>
+          <div id="task-key" class="task-key" aria-label="Task type key"></div>
         </div>
-        <div class="timeline-unit">Minutes</div>
-        <div class="timeline-chart">
-          <div id="timeline-y" class="timeline-y" aria-hidden="true"></div>
-          <div id="timeline-plot" class="timeline-plot" aria-describedby="brush-help">
-            <div id="timeline-grid" class="timeline-layer" aria-hidden="true"></div>
-            <div id="timeline-windows" class="timeline-layer" aria-hidden="true"></div>
-            <div id="timeline-points" class="timeline-layer" aria-hidden="true"></div>
-            <p id="timeline-empty" class="empty" hidden>No sessions with distractions match this noise level.</p>
-          </div>
-          <div class="timeline-x" aria-hidden="true"><span>12 AM</span><span>6 AM</span><span>Noon</span><span>6 PM</span><span>12 AM</span></div>
-        </div>
-        <div class="timeline-footer">
-          <p id="timeline-count"></p>
-          <div class="focus-key"><span>Focus rating</span><span>1</span><span class="focus-scale" aria-hidden="true"></span><span>10</span></div>
-        </div>
+        <div id="hours-chart" class="chart"></div>
       </section>
 
-      <section class="comparison" aria-labelledby="comparison-title">
-        <div class="section-header comparison-header">
-          <div>
-            <h2 id="comparison-title">Focus by location</h2>
-            <p>Each dot is one session. The number next to each place is the total.</p>
-          </div>
-          <ul class="legend" aria-label="Number of distractions">
-            <li>Distractions</li>
-            <li><span class="swatch low"></span>0–3</li>
-            <li><span class="swatch middle"></span>4–12</li>
-            <li><span class="swatch high"></span>13+</li>
-          </ul>
+      <section class="card span-8" aria-labelledby="timeline-title">
+        <div class="card-head">
+          <div><h2 id="timeline-title">Time of Day vs. Minutes to First Distraction</h2><p>Each mark is one session, placed by its start time. Drag across the chart to filter by time of day.</p><button type="button" id="clear-time-2" class="link-button" hidden>Show all hours</button></div>
         </div>
-        <p id="comparison-status" class="sr-only" role="status"></p>
-        <div id="range-cards" class="range-cards"></div>
+        <div id="timeline-chart" class="chart"></div>
+      </section>
+
+      <section class="card span-4 summary-card" aria-labelledby="summary-title">
+        <div class="card-head"><div><h2 id="summary-title">Current Selection</h2><p>The typical session you've selected, compared with all sessions.</p></div></div>
+        <div class="inline-filter"><span class="filter-label">Noise</span><div id="noise-chips" class="chips"></div></div>
+        <div id="kpis" class="kpis"></div>
+        <div id="active-filters" class="active-filters"></div>
+      </section>
+
+      <div class="span-12 section-bar">
+        <span class="filter-label">Compare Task Types and Locations By</span>
+        <div id="measure-chips" class="chips"></div>
+      </div>
+
+      <section class="card span-6" aria-labelledby="task-title">
+        <div class="card-head">
+          <div><h2 id="task-title">Distraction by Task Type</h2><p id="task-sub">Click a task to filter the other views.</p></div>
+        </div>
+        <div id="task-chart" class="chart"></div>
+      </section>
+
+      <section class="card span-6" aria-labelledby="loc-title">
+        <div class="card-head">
+          <div><h2 id="loc-title">Distraction by Location</h2><p id="loc-sub">Click a location to filter the other views.</p></div>
+        </div>
+        <div id="loc-chart" class="chart"></div>
+      </section>
+
+      <section class="card span-12" aria-labelledby="heat-title">
+        <div class="card-head">
+          <div><h2 id="heat-title">Task Type × Location</h2><p id="heat-sub">Average of the current measure. Click a cell to filter both.</p></div>
+        </div>
+        <div id="heat-chart" class="chart"></div>
+      </section>
+
+      <section class="card span-12 kde-card" aria-labelledby="kde-title">
+        <div class="card-head">
+          <div>
+            <h2 id="kde-title">When in the Day Does Focus Slip? <span class="badge">Density Estimation</span></h2>
+            <p>Share of sessions distracted early, by the time they started. Nearby sessions are blended together; the smoothing slider sets how widely.</p>
+          </div>
+        </div>
+        <div class="kde-toolbar">
+          <label class="kde-control"><span>Early means within <strong id="th-value">10 min</strong></span>
+            <input id="th-slider" type="range" min="3" max="20" step="1" value="10">
+          </label>
+          <label class="kde-control"><span>Smoothing <strong id="bw-value">1 h</strong></span>
+            <input id="bw-slider" type="range" min="15" max="180" step="5" value="60">
+          </label>
+          <div class="bw-hint"><span id="bw-rule"></span><button type="button" id="bw-use" class="link-button">Use suggestion</button></div>
+        </div>
+        <div id="kde-chart" class="chart"></div>
+        <div class="kde-foot">
+          <div id="kde-note" class="kde-key"></div>
+          <div id="kde-periods" class="period-tiles" aria-label="Raw counts by part of the day"></div>
+        </div>
       </section>
     </div>
   </main>
 
-  <template id="range-template">
-    <article class="card range-card">
-      <div class="range-header">
-        <div class="range-identity"><span class="range-letter" aria-hidden="true"></span><h3></h3></div>
-        <div class="time-controls">
-          <label>Start<input class="range-start" type="time" required></label>
-          <label>End<input class="range-end" type="time" required></label>
-        </div>
+  <!-- Details on demand: opens wherever you are on the page when a session is clicked -->
+  <aside id="details-panel" class="details-panel" role="dialog" aria-labelledby="details-title" hidden>
+    <div class="details-panel-head">
+      <h2 id="details-title">Session Details</h2>
+      <div class="details-nav">
+        <button type="button" id="prev-session" aria-label="Previous session">‹ Prev</button>
+        <span id="details-pos" class="details-pos"></span>
+        <button type="button" id="next-session" aria-label="Next session">Next ›</button>
+        <button type="button" id="close-details" class="close" aria-label="Close details">✕</button>
       </div>
-      <div class="range-summary"><span class="range-count"></span><span class="range-mean"></span></div>
-      <div class="location-chart">
-        <div class="location-rows"></div>
-        <div class="rating-axis" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
-        <div class="axis-title">Focus rating</div>
-      </div>
-      <p class="range-empty empty" hidden>No sessions match this range and noise level.</p>
-    </article>
-  </template>
+    </div>
+    <div id="details" class="details"></div>
+  </aside>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 </body>
 </html>
