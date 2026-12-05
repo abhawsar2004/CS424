@@ -1,12 +1,12 @@
 # FocusTrace · Assignment 4
 
-FocusTrace is a linked visual analytics dashboard for our 80 self-recorded focus sessions (September 21 – October 10, 2026). It brings together the two Assignment 3 prototypes (Angela's first distraction by task type and Amithi's focus by location across the day). It also adds date filtering, a task type × location view, details on demand, and, for the extra credit, an interactive density estimate of when in the day focus slips.
+**FocusTrace** is a linked visual analytics dashboard for exploring our **80 self-recorded focus sessions** (September 21 – October 10, 2026). It brings together the two Assignment 3 prototypes-first distraction by task type and focus/distractions by location across the day, and adds date/month filtering, a task type × location heatmap, coordinated hover and details  on demand, median and interquartile range (IQR) summaries per hour rates, and (for extra credit) an interactive circular kernel density estimate *KDE) of when focus slips
 
 ![Full dashboard](screenshots/overview.png)
 
 ## How to run it
 
-You only need Python 3 and a web browser. D3 v7.9 is already in `vendor/`, so there's nothing to install and you don't need an internet connection.
+You only need Python 3 and a web browser. D3 v7.9 is already in `vendor/`, so there's nothing to install and no internet connection is required.
 
 ```bash
 git clone https://github.com/abhawsar2004/CS424.git
