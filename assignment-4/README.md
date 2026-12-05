@@ -4,53 +4,54 @@
 
 ![Full dashboard](screenshots/overview.png)
 
-## How to run it
+## How to run it & Reproduce Results
 
-You only need Python 3 and a web browser. D3 v7.9 is already in `vendor/`, so there's nothing to install and no internet connection is required.
+### Run the Dashboard Locally
+
+You only need **Python 3** and a web browser. D3 v7.9 is already in `vendor/`, so no external installations or internet connection are required:
 
 ```bash
 git clone https://github.com/abhawsar2004/CS424.git
 cd CS424
 python3 -m http.server 8424
 ```
+Open **http://localhost:8424/assignment-4/**. Start the server from the repository root(CS424), not from `assignment-4/`, because the page loads `../data/cleaned_data.csv`. Opening `index.html` directly via file:// will due to browser restrictions on local CSV fecthes.
 
-Then open **http://localhost:8424/assignment-4/**. Run the server from the repo folder, not from `assignment-4/`, because the page loads `../data/cleaned_data.csv`. Double-clicking `index.html` won't work because the browser blocks the CSV.
-
-To reproduce every number in this report (needs Node 18 or newer, with no packages):
+### Reproduce the Findings
+Requires Node.js 18+ (no external packages):
 
 ```bash
 node assignment-4/analysis/findings.js
 ```
 
-| File | What it is |
+| File | Purpose |
 | --- | --- |
-| `index.html`, `styles.css` | Page layout and styling |
-| `dashboard.js` | All views, linking, and interaction (D3) |
-| `analytics.js` | CSV parsing, medians and interquartile ranges, and the circular kernel density estimate (with Silverman's rule of thumb). The dashboard and the findings script both use this same file, so their numbers always match. |
-| `analysis/findings.js` | Prints every table in Task 2 and the extra credit section |
-| `task2_analysis.py` | Amithi's script for the noise-level numbers in Finding 5 |
+| `index.html`, `styles.css` | Layout, controls, and styling |
+| `dashboard.js` | All D3 views, coordinated filtering/brushing/hover, and the session details drawer |
+| `analytics.js` | CSV parsing, medians and IQRs, seeded helpers, and  circular KDE with Silverman's rule (shared by the dashboard and the findings.js so both numbers match. |
+| `analysis/findings.js` | Prints every numerical and statistic for Task 2 and Extra Cerdit |
+| `task2_analysis.py` | Initial noise-level analysis reference in Finding 5 |
 | `vendor/d3.min.js` | D3 v7.9.2 (ISC license) |
-| `screenshots/` | Evidence images used below |
-| `../data/cleaned_data.csv` | The dataset, cleaned in Assignment 2 |
+| `screenshots/` | Evidence screenshots embedded below |
+| `../data/cleaned_data.csv` | Cleaned 80-session dataset from Assignment 2 (left unchanged by the app) |
 
-We didn't use Curio for Assignment 4. The whole system is the static web app above.
-
+(Implemented as a standalone static web application rather than Curio.)
 ---
 
-## Task 1 · The final interface
+## Task 1 · Final Visual Analytics Interface
 
 ### Views
 
 | View | Question it supports | What's on screen |
 | --- | --- | --- |
-| **Sessions by Time of Day** | When in the day do people start focus sessions, and on what? | The number of sessions started in each hour, stacked by task type. A one-line key (Studying · Assignments · Reading · Meeting · Other) shows the counts, and clicking a task filters by it. Drag across the bars to set a time-of-day window. |
-| **Time of Day vs. Minutes to First Distraction** | Does the time of day matter? | One mark per session at its start time. Sessions with no distraction sit in a separate "no distr." band at the top instead of showing up as 0 minutes. Drag across the chart to set a time-of-day window. |
-| **Distraction by Task Type** *(new)* | Do some tasks get interrupted sooner or more often? | One row per task. Each dot is a session. A bar spans the middle half of sessions (25th–75th percentile, the IQR), with a tick at the median, labeled with n. Click a row to filter. |
-| **Distraction by Location** | Does the place matter? | The same design, with one row per location |
-| **Task Type × Location** *(new)* | Is a location effect really a task effect? | A heatmap of the **median** of the current measure, with n in every cell and a color key. Cells with fewer than 3 sessions keep their number but stay uncolored ("too few"), so a single session can't set the darkest color. Hover shows the IQR and range. Click a cell to filter by both. |
-| **Current Selection** | How does this subset compare with everything? | The noise filter, then the median focus, median minutes to first distraction, median distractions, and median distractions per hour, each with the middle-half range and the all-sessions median. Below that, removable chips for each active filter. |
-| **Session Details** *(details on demand)* | What actually happened in this session? | Click any mark in any view and a panel slides in at the bottom-right, wherever you are on the page. It shows focus, distractions, time to first distraction, and effectiveness, plus noise, people, interest/difficulty, sleep (marked when it was filled in during cleaning), caffeine, strategies, and whether it counts as distracted early under the density panel's cutoff. **‹ Prev / Next ›** (or the arrow keys) step through the sessions in the current selection in time order. Esc or ✕ closes it. |
-| **When in the Day Does Focus Slip?** *(extra credit)* | Are sessions started at some times of day more likely to be interrupted early? | The share of sessions distracted within a cutoff, smoothed over the time of day with a kernel density estimate. Two sliders set the cutoff and the smoothing. A thin strip shows how much data the line rests on, a rug shows every session, and four raw-count tiles under the chart let you check it. |
+| **Sessions by Time of Day** | When do sessions start, and how does task mix vary by hour? | Hourly bars stacked by task time with a single line key (Studying · Assignments · Reading · Meeting · Other) showing counts. Clicking a task filtersl dragging across bars sets  time of day window.   |
+| **Time of Day vs. Minutes to First Distraction** | Does start time relate to how quickly focus is first broken? | One mark per session at its start time. Sessions with no distraction sit in a separate "no distr." band at the top instead of    0 minutes. Dragging across the chart to set a time-of-day window. |
+| **Distraction by Task Type** *(new)* | Do tasks differ in interruption timing, counts, rates or focus? or | One row per task with a session dot per record, an IQR bar (25th–75th percentile),a median tick, and n. Clicking a row to filters by task. |
+| **Distraction by Location** | Does location affect focus or distractions?| Same beeswarm +media/IQR strip plot layout, with one per row location. Clicking a row filters by location |
+| **Task Type × Location** *(new)* | Is a location difference really a task difference? | Heatmap of the **median** of the selected measur with n in every cell and a color key. Cells with n < 3 sessions keep n but stay uncolored ("too few"), so one session cannot set the darkest color. Hover shows the IQR and range; clicking filters by both task and location. |
+| **Current Selection** | How does this active subset compare with all sessions? | Noise filter chips (with counts), card for **Focus, Min to 1st Distraction, Distractions, and Distractions/hr** (each with IQR and all-sessions median), and removable active filter chips. |
+| **Session Details** *(details on demand)* | What happened in an individual session? | Slide-over panel at bottom-right when clicking any mark. Shows focus, distractions, time to first distraction, and effectiveness, plus noise, people, interest/difficulty, sleep (flagged when imputed during cleaning), caffeine, strategies, and early-distraction status under the density panel's cutoff. **‹ Prev / Next › (or arrow keys)** step through current selection sessions in time order; **Esc or ✕ closes it**. |
+| **When in the Day Does Focus Slip?** *(extra credit)* | Are sessions started at some times of day more likely to be interrupted early? | Share of sessions distracted within a cutoff, smoothed across the day with a circular KDE. Two sliders set cutoff and smoothing; a data strip shows local session support (< 0.75 sessions/hr shaded as "too few sessions"), a rug shows every session, and four raw-count tiles underneath allow direct checking. |
 
 ![Cafe selected, one session pinned: every view updates](screenshots/linked_selection.png)
 
