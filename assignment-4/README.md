@@ -15,7 +15,7 @@ git clone https://github.com/abhawsar2004/CS424.git
 cd CS424
 python3 -m http.server 8424
 ```
-Open **http://localhost:8424/assignment-4/**. Start the server from the repository root(CS424), not from `assignment-4/`, because the page loads `../data/cleaned_data.csv`. Opening `index.html` directly via file:// will due to browser restrictions on local CSV fecthes.
+Open **http://localhost:8424/assignment-4/**. Start the server from the repository root(CS424), not from `assignment-4/`, because the page loads `../data/cleaned_data.csv`. Opening `index.html` directly via file:// will fail due to browser restrictions on local CSV fetches.
 
 ### Reproduce the Findings
 Requires Node.js 18+ (no external packages):
@@ -35,7 +35,7 @@ node assignment-4/analysis/findings.js
 | `screenshots/` | Evidence screenshots embedded below |
 | `../data/cleaned_data.csv` | Cleaned 80-session dataset from Assignment 2 (left unchanged by the app) |
 
-(Implemented as a standalone static web application rather than Curio.)
+(Implemented as a stand alone static web application rather than Curio.)
 ---
 
 ## Task 1 · Final Visual Analytics Interface
@@ -55,27 +55,31 @@ node assignment-4/analysis/findings.js
 
 ![Cafe selected, one session pinned: every view updates](screenshots/linked_selection.png)
 
-### Controls
+### Controls & Task Grouping
 
-The top bar holds only the date filter. Every other control sits next to the views it changes.
+The top bar holds only the date filter, every other control sits next to the views it affects.
 
 ![Dates dropdown with Sep and Oct 2026 selected](screenshots/controls_dates.png)
 
-- **Dates (top bar).** One dropdown. The default is **All dates**. Open it to tick one or more months, from 2026 through 2046, grouped by year, with a year checkbox that selects all 12 months. Months that have sessions show their count, and empty months are greyed out. The pill next to the dropdown gives the number of sessions in the chosen months.
-- **Time of day (on the two time charts).** Drag across the *Sessions by Time of Day* bars (snaps to whole hours) or across the timeline (snaps to 15 minutes). The chosen window appears as a button, for example "9:00 AM–12:00 PM · Show all hours", and clicking it clears the window.
-- **Noise (in the Current Selection card).** Toggle any combination of the four noise levels. Each chip shows how many sessions have that level.
+- **Dates (top bar).** Dropdown defaulting to **All dates**, letting you select months from 2026 through 2046, grouped by year (with a year checkbox to toggle all 12 months). Populated months show counts: empty months are disabled (greyed out). and a pill shows the active session count.
+- **Time of day (on the two time charts).** Dragging across the *Sessions by Time of Day* snaps to whole hours; dragging across the timeline snaps to 15 minute). The active window appears as a clear button (e.g., "9:00 AM–12:00 PM · Show all hours").
+- **Noise (in the Current Selection card).** Toggle any combination of the four noise levels, Each displaying its sessions count.
 - **Compare by (above the task and location views).** Switches the task, location, and heatmap views between *minutes to first distraction*, *number of distractions*, *distractions per hour*, and *focus rating*.
-- **Early cutoff and smoothing (in the density panel).** Two sliders; see the extra credit section.
+- **Early cutoff and smoothing (in the density panel).** Two slider (plus Silverman suggestion)s; see the Extra Credit Section.
 
-**Task types.** The form's *Homework/Assignments* (14 sessions) and *Writing* (10) answers are grouped as **Assignments** (24), leaving five task types: Studying, Assignments, Reading, Meeting, and Other. Both are graded coursework, and Writing alone was too small to compare reliably. The grouping happens when the data loads (`analytics.js`), and the CSV is unchanged. The session details card still shows the original answer, for example "Assignments (Writing)".
+**Task grouping.** When loading ../data/cleaned_data.csv in analytics.js (without modifying the CSV), Homework/Assignments (14) and Writing (10) are grouped into Assignments (24) because both are graded coursework and Writing alone was small. Charts show five categories (Studying, Assignments, Reading, Meeting, Other), while Session Details still displays the original sub-label (e.g., "Assignments (Writing)".
 
-### How the requirements are met
+### How Requirements and Evaluation Feedback Are Addressed
 
-1. **Multiple complementary views.** Time (date and time of day), task type, location, the task × location combination, and the time-of-day density each answer a different part of our questions.
-2. **Coordinated interaction.** All views share one filter state (screenshot below: Cafe selected and one session pinned). Each view applies every filter except its own, and it dims the sessions its own filter leaves out, so you can still see the context. Hovering a session outlines the same session in the timeline, both strip plots, and the density panel's rug.
-3. **Analytical interactions.** Filtering (dates, months, time window, noise, task, location), brushing (time-of-day bars, timeline, and the density panel), comparison (the KPIs against all sessions, and switching months or time windows), changing the measure, and details on demand (tooltips and the session details panel).
-4. **New since Assignment 3.** Task type views and the task × location heatmap, date and month filtering, a per-hour measure, medians and IQRs computed for you in place of raw dot counting, linked hover, details on demand, and the interactive density estimate.
-5. **Integrated interface.** One page with a short sticky filter row (dates only), one task key, and one color per task type everywhere. Each task type also has its own shape, so color is never the only cue.
+1. **Multiple complementary views.** Time (date and time of day), task type, location, the task × location, and the time-of-day density each address distinct part of our questions.
+2. **Coordinated interaction.** All views share one filter state (screenshot below:). Each view leaves its own filter out of its visible categories/range, and it dims excluded sessions, so context stays visible. Hovering outlines the same session across the timeline, both strip plots, and the density panel's rug.
+3. **Meaningful interactions.** Supports multi-facet filtering (dates/months, time window, noise, task, location), brushing (hourly bars, timeline, density panel), comparison (KPIs against all sessions, or across months/windows), metric switching, and details on demand (tooltips and session details drawer).
+4. **New functionality since Assignment 3.** Adds task strip plots, the task × location heatmap, date/month filtering, distractions-per-hour normalization, automatic medians and IQRs, linked hover, the session details drawer, and interactive circular KDE smoothing.e.
+5. **Integrated interface.** Single layout with a minimal date-only sticky top bar, one task key, and consistent task colors paired with distinct shapes so color is never the only cue
+6.  **Refinements from Assignment 3 & early A4 (Before → After):**
+- Computed medians/IQRs & per-hour normalization (from Angela's A3 study, where raw dot comparisons scored 2/20 vs. 12/20 with normalized comparison):
+  - **Before:** unaggregated points or raw counts without spread or rate normalization.
+  - **After:** strip plots and selection cards show medians and IQRs (Q1–Q3), and **Distractions per hour** accounts for   differences in session duration.
 
 ---
 
